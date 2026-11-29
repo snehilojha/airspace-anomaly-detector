@@ -14,10 +14,10 @@ DATA_DIR = Path("data/raw")
 
 TOKEN_URL = "https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token"
 URL = "https://opensky-network.org/api/states/all"
-HEATHROW_BOX = {"lamin": 51.2,
-                "lomin": -0.95,
-                "lamax": 51.8,
-                "lomax": 0.35}
+HEATHROW_BOX = {"lamin": 50.9,
+                "lomin": -1.5,
+                "lamax": 52.1,
+                "lomax": 0.9}
 
 
 # retrieves an access token from the OpenSky API using client credentials

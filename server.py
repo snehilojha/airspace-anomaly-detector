@@ -18,7 +18,7 @@ def read_latest_snapshot():
         f.seek(0, 2)  # Move to the end of the file
         size = f.tell()
         f.seek(max(0, size - 200_000)) # Read the last 200KB of the file
-        line = f.read().splitlines()
+        lines = f.read().splitlines()
 
     for line in reversed(line):
         try:

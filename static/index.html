@@ -1,0 +1,51 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Heathrow live</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    html, body, #map { height: 100%; margin: 0; }
+    #status {
+      position: absolute; top: 10px; right: 10px; z-index: 1000;
+      background: white; padding: 6px 10px; border-radius: 4px; font: 13px sans-serif;
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div id="status">loading…</div>
+
+  <script>
+    const map = L.map("map").setView([51.47, -0.45], 10);
+
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 18,
+      attribution: "&copy; OpenStreetMap contributors",
+    }).addTo(map);
+
+    const planesLayer = L.layerGroup().addTo(map);
+
+    async function refresh() {
+      const res = await fetch("/api/aircraft");
+      const data = await res.json();
+
+      const airborne = data.aircraft.filter(a => !a.on_ground);
+
+      planesLayer.clearLayers();
+      for (const a of airborne) {
+        L.circleMarker([a.lat, a.lon], { radius: 5 })
+          .bindTooltip(`${a.callsign || a.icao24}<br>${a.alt_ft ?? "-"} ft · ${a.speed_kt ?? "-"} kt`)
+          .addTo(planesLayer);
+      }
+
+      const when = data.time ? new Date(data.time * 1000).toLocaleTimeString() : "no data";
+      document.getElementById("status").textContent = `${airborne.length} airborne · ${when}`;
+    }
+
+    refresh();
+    setInterval(refresh, 10000);
+  </script>
+</body>
+</html>

@@ -1,7 +1,8 @@
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
 import json
-from poll import DATA_DIR
+from pathlib import Path
+DATA_DIR = Path("data/phone")
 
 app = FastAPI()
 
@@ -20,7 +21,7 @@ def read_latest_snapshot():
         f.seek(max(0, size - 200_000)) # Read the last 200KB of the file
         lines = f.read().splitlines()
 
-    for line in reversed(line):
+    for line in reversed(lines):
         try:
             return json.loads(line)
         except json.JSONDecodeError:

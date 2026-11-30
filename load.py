@@ -2,7 +2,8 @@ import json
 from pathlib import Path
 import pandas as pd
 
-RAW_DIR = Path("data/raw")
+# RAW_DIR = Path("data/raw")
+DATA_DIR = Path("data")
 
 # state-vector index -> column name mapping
 COLUMNS = {
@@ -21,7 +22,7 @@ COLUMNS = {
 
 def load_position():
     rows = []
-    for path in sorted(RAW_DIR.glob("*.jsonl")):
+    for path in sorted(DATA_DIR.glob("*/*.jsonl")):
         with open(path) as f:
             for line in f:
                 try:
@@ -34,7 +35,7 @@ def load_position():
                     rows.append(row)
 
     df = pd.DataFrame(rows)
-    df['callsign'] = df['callsign'].str.strip()
+    df['callsign'] = df['callsign'].str.strip().replace('',None)
     df = df.dropna(subset=['latitude', 'longitude', 'time_position'])
     df = df.drop_duplicates(subset=['icao24', 'time_position'])
     df['time'] = pd.to_datetime(df['time_position'], unit='s', utc=True)

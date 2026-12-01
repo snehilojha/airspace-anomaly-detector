@@ -11,11 +11,22 @@
       position: absolute; top: 10px; right: 10px; z-index: 1000;
       background: white; padding: 6px 10px; border-radius: 4px; font: 13px sans-serif;
     }
+    #legend {
+      position: absolute; bottom: 20px; left: 10px; z-index: 1000;
+      background: white; padding: 6px 10px; border-radius: 4px; font: 12px sans-serif; line-height: 1.7;
+    }
+    .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
   </style>
 </head>
 <body>
   <div id="map"></div>
   <div id="status">loading…</div>
+  <div id="legend">
+    <div><span class="swatch" style="background:#5f3dc4"></span>above 20,000 ft</div>
+    <div><span class="swatch" style="background:#0ca678"></span>10,000 – 20,000 ft</div>
+    <div><span class="swatch" style="background:#d4a000"></span>3,000 – 10,000 ft</div>
+    <div><span class="swatch" style="background:#e8590c"></span>below 3,000 ft</div>
+  </div>
 
   <script>
     const map = L.map("map").setView([51.47, -0.45], 9);
@@ -27,6 +38,49 @@
 
     const planesLayer = L.layerGroup().addTo(map);
 
+    const PLANE_PATH = "M12 2 C12.8 2 13.3 2.8 13.3 3.8 L13.3 9 L21 13.5 L21 15.5 L13.3 13 L13.3 18.2 L15.5 20 L15.5 21.5 L12 20.5 L8.5 21.5 L8.5 20 L10.7 18.2 L10.7 13 L3 15.5 L3 13.5 L10.7 9 L10.7 3.8 C10.7 2.8 11.2 2 12 2 Z";
+
+    function altitudeColor(ft) {
+      if (ft == null) return "#868e96";   // grey: no altitude reported
+      if (ft < 3000) return "#e8590c";    // orange: landing / taking off
+      if (ft < 10000) return "#d4a000";   // gold: approach, holding stacks
+      if (ft < 20000) return "#0ca678";   // green: climbing / descending
+      return "#5f3dc4";                   // violet: cruising
+    }
+
+    function planeIcon(color, track) {
+      return L.divIcon({
+        className: "",
+        iconSize: [24, 24],
+        iconAnchor: [12, 12],
+        html: `<svg width="24" height="24" viewBox="0 0 24 24" style="transform: rotate(${track ?? 0}deg)">
+                 <path d="${PLANE_PATH}" fill="${color}" stroke="#1f1f1f" stroke-width="0.8"/>
+               </svg>`,
+      });
+    }
+
+    const MAX_GUESS_SECONDS = 60;   // older data than this: stop moving the plane
+    let live = [];                  // the planes on screen right now
+
+    function guessPosition(a) {
+      if (a.speed_kt == null || a.track == null) return [a.lat, a.lon];
+      const age = Date.now() / 1000 - a.pos_time;
+      const seconds = Math.min(Math.max(age, 0), MAX_GUESS_SECONDS);
+      const metres = a.speed_kt * 0.5144 * seconds;
+      const angle = a.track * Math.PI / 180;
+      const lat = a.lat + metres * Math.cos(angle) / 110570;
+      const lon = a.lon + metres * Math.sin(angle) / (111320 * Math.cos(a.lat * Math.PI / 180));
+      return [lat, lon];
+    }
+
+    function movePlanes() {
+      for (const p of live) {
+        const pos = guessPosition(p.a);
+        p.marker.setLatLng(pos);
+        p.guessLine.setLatLngs([[p.a.lat, p.a.lon], pos]);
+      }
+    }
+
     async function refresh() {
       const res = await fetch("/api/aircraft");
       const data = await res.json();
@@ -34,10 +88,17 @@
       const airborne = data.aircraft.filter(a => !a.on_ground);
 
       planesLayer.clearLayers();
+      live = [];
       for (const a of airborne) {
-        L.circleMarker([a.lat, a.lon], { radius: 5 })
+        const color = altitudeColor(a.alt_ft);
+        const pos = guessPosition(a);
+        L.polyline(a.trail, { color: color, weight: 2.5, opacity: 0.8 }).addTo(planesLayer);
+        const guessLine = L.polyline([[a.lat, a.lon], pos], { color: color, weight: 2, dashArray: "3 5" })
+          .addTo(planesLayer);
+        const marker = L.marker(pos, { icon: planeIcon(color, a.track) })
           .bindTooltip(`${a.callsign || a.icao24}<br>${a.alt_ft ?? "-"} ft · ${a.speed_kt ?? "-"} kt`)
           .addTo(planesLayer);
+        live.push({ a, marker, guessLine });
       }
 
       const when = data.time ? new Date(data.time * 1000).toLocaleTimeString() : "no data";
@@ -46,6 +107,7 @@
 
     refresh();
     setInterval(refresh, 10000);
+    setInterval(movePlanes, 200);
   </script>
 </body>
 </html>

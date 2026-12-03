@@ -3,7 +3,7 @@ import numpy as np
 
 from load import load_position
 from flights import add_flight_ids
-from arrivals import KM_PER_DEG_LAT, KM_PER_DEG_LON
+from arrivals import KM_PER_DEG_LAT, KM_PER_DEG_LON, TOUCHDOWN_KM, add_distance
 
 EMERGENCY_SQUAWKS = {'7500': 'Hijack', '7600': 'Radio failure', '7700': 'General emergency'}
 MIN_SQUAWK_ROWS = 2 # Minimum number of rows with the same squawk to consider it an emergency
@@ -14,10 +14,14 @@ HOLD_FIXES = {
     'BIG': (51.331, 0.037),    # Biggin, south-east
     'OCK': (51.305, -0.447),   # Ockham, south-west
 }
-HOLD_RADIUS_KM = 15        # a holding racetrack stays within ~15 km of its fix
-HOLD_MIN_ALT_M = 1830      # 6,000 ft; Heathrow's stacks start at 7,000 ft
-HOLD_MIN_TURN = 300        # degrees turned near the fix = about one lap
-MAX_STEP_SECONDS = 60      # don't trust a heading change across a longer gap
+HOLD_RADIUS_KM = 15         # a holding racetrack stays within ~15 km of its fix
+HOLD_MIN_ALT_M = 1830       # 6,000 ft; Heathrow's stacks start at 7,000 ft
+HOLD_MIN_TURN = 300         # degrees turned near the fix = about one lap
+MAX_STEP_SECONDS = 60       # don't trust a heading change across a longer gap
+GA_RADIUS_KM = 8            # final approach: the last 8 km before the runway
+GA_MAX_ALT_M = 500          # below about 1,600 ft near the airport = about to land
+GA_MAX_OFF_RUNWAY_DEG = 15  # heading within 15 degrees of runway 09/27
+GA_MIN_CLIMB_M = 300        # climbed 1,000 ft back up from its lowest point
 
 # Find emergency squawk alerts
 def find_squawk_alerts(df):
@@ -70,6 +74,38 @@ def find_holding_alerts(df):
     holds['alert'] = 'holding at ' + holds['fix'] + ', laps: ' + laps.astype(str)
     return holds[['flight_id', 'icao24', 'callsign', 'alert','first_seen', 'last_seen']]
 
+
+# Find go-arounds: a plane lined up on final near Heathrow that climbs back up instead of landing.
+def find_go_around_alerts(df):
+    df = add_distance(df)
+    df['at_heathrow'] = df['on_ground'] & (df['dist_km'] < TOUCHDOWN_KM)
+    landed = df.groupby('flight_id')['at_heathrow'].cummax()
+    air = df[~landed & df['baro_alt_m'].notna()].copy()
+
+    lined_up = (air['heading'] % 180 - 90).abs() < GA_MAX_OFF_RUNWAY_DEG
+    air['on_final'] = (
+        (air['dist_km'] < GA_RADIUS_KM) &
+        (air['baro_alt_m'] < GA_MAX_ALT_M) &
+        (air['vertical_rate_ms'] < 0) &
+        lined_up
+    )
+    was_on_final = air.groupby('flight_id')['on_final'].cummax()
+    lowest = air.groupby('flight_id')['baro_alt_m'].cummin()
+    climbing = (
+        (air['baro_alt_m'] - lowest > GA_MIN_CLIMB_M) &
+        (air['vertical_rate_ms'] > 0)
+    )
+
+    go = air[was_on_final & climbing]
+    alerts = go.groupby('flight_id').agg(
+        icao24=('icao24', 'first'),
+        callsign=('callsign', 'first'),
+        first_seen=('time', 'min'),
+        last_seen=('time', 'max'),
+    ).reset_index()
+    alerts['alert'] = 'go-around'
+    return alerts[['flight_id', 'icao24', 'callsign', 'alert', 'first_seen', 'last_seen']]
+
 # Main execution block
 if __name__ == "__main__":
     pd.set_option('display.width', 200)
@@ -78,6 +114,7 @@ if __name__ == "__main__":
     df = add_flight_ids(load_position())
     squawks = find_squawk_alerts(df)
     holds = find_holding_alerts(df)
+    go_arounds = find_go_around_alerts(df)
     
     print("emergency squawk alerts:", len(squawks))
     print('holding alerts:', len(holds))
@@ -85,3 +122,5 @@ if __name__ == "__main__":
     print(holds.sort_values('first_seen').head(10))
     per_hour = holds.groupby(holds['first_seen'].dt.floor('h')).size()
     print(per_hour['2026-12-01'])
+    print('go-around alerts:', len(go_arounds))
+    print(go_arounds.sort_values('first_seen'))

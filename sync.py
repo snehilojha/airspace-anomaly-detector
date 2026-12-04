@@ -1,9 +1,14 @@
+import os
 import subprocess
 import time
 from pathlib import Path
 
-PHONE = '192.168.1.2'
-PORT = '8022'
+from dotenv import load_dotenv
+
+load_dotenv()  # the phone's address lives in .env, which is never committed
+
+PHONE = os.environ["PHONE_HOST"]
+PORT = os.environ["PHONE_PORT"]
 REMOTE_DIR = '~/airspace/data/raw'
 LOCAL_DIR = Path('data/phone')
 SYNC_SECONDS = 30

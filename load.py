@@ -42,7 +42,7 @@ def load_position():
     return df.sort_values(['icao24', 'time']).reset_index(drop=True)
 
 if __name__ == "__main__":
-    df = load_position()
+    df = load_position() 
     print(df.shape)
     print(df.head())
     print('aircraft:', df['icao24'].nunique())

@@ -106,21 +106,25 @@ def find_go_around_alerts(df):
     alerts['alert'] = 'go-around'
     return alerts[['flight_id', 'icao24', 'callsign', 'alert', 'first_seen', 'last_seen']]
 
+
+def find_all_alerts(df):
+    alerts = pd.concat([
+        find_squawk_alerts(df).assign(kind='emergency'),
+        find_holding_alerts(df).assign(kind='holding'),
+        find_go_around_alerts(df).assign(kind='go-around'),
+    ], ignore_index=True)
+    return alerts.sort_values('first_seen', ignore_index=True)
+
 # Main execution block
 if __name__ == "__main__":
     pd.set_option('display.width', 200)
     pd.set_option('display.max_columns', None)
 
     df = add_flight_ids(load_position())
-    squawks = find_squawk_alerts(df)
-    holds = find_holding_alerts(df)
-    go_arounds = find_go_around_alerts(df)
-    
-    print("emergency squawk alerts:", len(squawks))
-    print('holding alerts:', len(holds))
-    print(holds['alert'].value_counts())
-    print(holds.sort_values('first_seen').head(10))
-    per_hour = holds.groupby(holds['first_seen'].dt.floor('h')).size()
-    print(per_hour['2026-12-01'])
-    print('go-around alerts:', len(go_arounds))
-    print(go_arounds.sort_values('first_seen'))
+    alerts = find_all_alerts(df)
+
+    print('alerts:', len(alerts))
+    print(alerts['kind'].value_counts())
+    print(pd.crosstab(alerts['first_seen'].dt.date, alerts['kind']))
+    print(alerts[alerts['kind'] != 'holding'])
+    print(alerts.tail(10))

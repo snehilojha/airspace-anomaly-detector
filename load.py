@@ -20,6 +20,24 @@ COLUMNS = {
     14: "squawk",
 }
 
+def snapshot_rows(snap):
+    rows = []
+    for s in snap['states'] or []:
+        row = {name: s[i] for i, name in COLUMNS.items()}
+        row['snap_time'] = snap['time']
+        rows.append(row)
+    return rows
+
+
+def clean_positions(rows):
+    df = pd.DataFrame(rows)
+    df['callsign'] = df['callsign'].str.strip().replace('', None)
+    df = df.dropna(subset=['latitude', 'longitude', 'time_position'])
+    df = df.drop_duplicates(subset=['icao24', 'time_position'])
+    df['time'] = pd.to_datetime(df['time_position'], unit='s', utc=True)
+    return df.sort_values(['icao24', 'time']).reset_index(drop=True)
+
+
 def load_position():
     rows = []
     for path in sorted(DATA_DIR.glob("*/*.jsonl")):
@@ -29,17 +47,9 @@ def load_position():
                     snap = json.loads(line)
                 except json.JSONDecodeError:
                     continue
-                for s in snap['states'] or []:
-                    row = {name: s[i] for i, name in COLUMNS.items()}
-                    row['snap_time'] = snap['time']
-                    rows.append(row)
+                rows += snapshot_rows(snap)
+    return clean_positions(rows)
 
-    df = pd.DataFrame(rows)
-    df['callsign'] = df['callsign'].str.strip().replace('',None)
-    df = df.dropna(subset=['latitude', 'longitude', 'time_position'])
-    df = df.drop_duplicates(subset=['icao24', 'time_position'])
-    df['time'] = pd.to_datetime(df['time_position'], unit='s', utc=True)
-    return df.sort_values(['icao24', 'time']).reset_index(drop=True)
 
 if __name__ == "__main__":
     df = load_position() 

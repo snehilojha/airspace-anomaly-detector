@@ -106,7 +106,7 @@ def find_go_around_alerts(df):
     alerts['alert'] = 'go-around'
     return alerts[['flight_id', 'icao24', 'callsign', 'alert', 'first_seen', 'last_seen']]
 
-
+# run every rule and stack the results into one alerts table, oldest first
 def find_all_alerts(df):
     alerts = pd.concat([
         find_squawk_alerts(df).assign(kind='emergency'),

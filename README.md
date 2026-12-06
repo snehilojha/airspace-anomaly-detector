@@ -28,7 +28,7 @@ Recorded from 29 Nov to 4 Dec 2026:
 |---|---|
 | Positions | 691,497 from 4,863 aircraft |
 | Flights rebuilt | 22,137 |
-| Heathrow landings detected | 2,905 (40–42 an hour at peak) |
+| Heathrow landings detected | 2,923 (40–42 an hour at peak) |
 | Alerts | 805: 788 holds, 16 go-arounds, 1 emergency |
 
 ## How do I know the rules are right?
@@ -65,7 +65,7 @@ data/phone/YYYY-MM-DD.jsonl   (laptop)
 | `sync.py` | Mirrors the phone's files to the laptop by byte offset. |
 | `load.py` | Parses the snapshots into one clean row per position: drops repeats and rows without a position. |
 | `flights.py` | Splits each aircraft's positions into flights at gaps over 15 min. |
-| `arrivals.py` | Distance to Heathrow, and touchdowns (on the ground within 3 km after flying speed). |
+| `arrivals.py` | Distance to Heathrow, and touchdowns (on the ground within 3 km, with flying speed in one of the last 3 airborne reports, so one or two glitched reports can't hide a landing). |
 | `rules.py` | The three rules, combined into one alerts table. |
 | `server.py` | Serves positions, trails and live alerts. |
 | `static/index.html` | The map. |
@@ -113,7 +113,7 @@ Notes:
 - One data source, so coverage is whatever OpenSky's receivers see. While the phone collected sparsely (Android power saving, on 30 Nov and parts of 2–3 Dec), approaches are missing.
 - Altitude is barometric and assumes standard pressure, so it reads low on high-pressure days.
 - A hold appears on the live map about 6 min after the aircraft enters the stack zone, the time it takes to turn 300°.
-- Touchdown detection misses about 0.5% of landings (to be fixed before slice 3).
+- Touchdown times come from the first on-ground report, so they run up to one poll (~26 s) late, and minutes late when ground reports are sparse.
 - Map trails and the live alerts list start empty again at 00:00 UTC.
 
 ## Roadmap

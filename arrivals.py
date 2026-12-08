@@ -19,8 +19,9 @@ def add_distance(df):
     df['dist_km'] = np.sqrt(dx**2 + dy**2).round(2)
     return df
 
+# Find touchdown events based on the criteria
 def find_touchdowns(df):
-    prev_on_ground = df.groupby('flight_id')['on_ground'].shift()
+    prev_on_ground = df.groupby('flight_id')['on_ground'].shift()  # blank on ground rows
     flying_speed = df['speed_ms'].where(df['on_ground'] == False)
     by_flight = flying_speed.groupby(df['flight_id'])
     recent = pd.concat([by_flight.shift(k) for k in range(1, LOOK_BACK_ROWS + 1)], axis=1)

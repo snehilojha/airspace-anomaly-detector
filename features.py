@@ -7,7 +7,7 @@ from arrivals import build_arrivals, add_distance, EGLL_LAT, EGLL_LON, KM_PER_DE
 from eta import build_eta_rows
 from baselines import add_band, add_side, label_landing_direction, add_runway_in_use
 
-
+# where the plane is, in km from heathrow (east and north)
 def add_position(rows):
     rows['km_east'] = (rows['longitude'] - EGLL_LON) * KM_PER_DEG_LON
     rows['km_north'] = (rows['latitude'] - EGLL_LAT) * KM_PER_DEG_LAT

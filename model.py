@@ -1,11 +1,7 @@
 import pandas as pd
-import numpy as np
 import lightgbm as lgb
 
-from load import load_position
-from flights import add_flight_ids
-from arrivals import build_arrivals, add_distance
-from features import build_features
+from features import FEATURE_TABLE
 from baselines import add_cell, split_by_time, fit_band_lookup, fit_cell_lookup, score
 
 FEATURES = ['dist_km', 'km_east', 'km_north', 'heading', 'off_heading',
@@ -13,12 +9,14 @@ FEATURES = ['dist_km', 'km_east', 'km_north', 'heading', 'off_heading',
 PARAMS = {'objective': 'l1', 'learning_rate': 0.05, 'num_leaves': 31, 'verbose': -1}
 ROUNDS = 500
 
+# LightGBM needs numbers, not letters: landing W = 1, landing E = 0
 def add_landing_west(rows):
     rows['landing_west'] = (rows['runway'] == "W").astype(int)
     return rows
 
-def fit_model(train):
-    data = lgb.Dataset(train[FEATURES], label=train['to_go_s'])
+# the model: 500 small trees, each fixing what the earlier ones got wrong
+def fit_model(train, features):
+    data = lgb.Dataset(train[features], label=train['to_go_s'])
     model = lgb.train(PARAMS, data, num_boost_round=ROUNDS)
     return model
 
@@ -28,11 +26,8 @@ if __name__ == "__main__":
     pd.set_option('display.max_columns', 20)
     pd.set_option('display.precision', 2)
 
-    df = load_position()
-    df = add_flight_ids(df)
-    df = add_distance(df)
-    arrivals = build_arrivals(df)
-    rows = build_features(df, arrivals)
+    rows = pd.read_pickle(FEATURE_TABLE)
+    print("feature table up to:", rows['time'].max())
     rows = add_cell(rows)
     rows = add_landing_west(rows)
 
@@ -47,7 +42,7 @@ if __name__ == "__main__":
     by_cell = by_cell.fillna(by_band)
 
     # the model
-    model = fit_model(train)
+    model = fit_model(train, FEATURES)
     by_model = model.predict(test[FEATURES])
 
     report = []

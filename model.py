@@ -5,7 +5,8 @@ from features import FEATURE_TABLE
 from baselines import add_cell, split_by_time, fit_band_lookup, fit_cell_lookup, score
 
 FEATURES = ['dist_km', 'km_east', 'km_north', 'heading', 'off_heading',
-            'baro_alt_m', 'vertical_rate_ms', 'speed_ms', 'landing_west']
+            'baro_alt_m', 'vertical_rate_ms', 'speed_ms', 'landing_west',
+            'stack_count']
 PARAMS = {'objective': 'l1', 'learning_rate': 0.05, 'num_leaves': 31, 'verbose': -1}
 ROUNDS = 500
 
@@ -47,7 +48,7 @@ if __name__ == "__main__":
 
     report = []
     report.append(score('runway + side + 5 km band', by_cell, test))
-    report.append(score('LightGBM, 3a features', by_model, test))
+    report.append(score('LightGBM', by_model, test))
     report = pd.DataFrame(report).set_index('baseline')
     print(report.round(2))
 

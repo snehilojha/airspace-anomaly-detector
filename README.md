@@ -1,6 +1,6 @@
 # Airspace Anomaly Detector
 
-A live map of every aircraft around London Heathrow that flags **holding**, **go-arounds** and **emergency squawks**. It's built on positions recorded around the clock since 29 Nov 2026.
+A live map of every aircraft around London Heathrow that flags **holding**, **go-arounds** and **emergency squawks**, and **predicts when each Heathrow arrival will touch down**. It's built on positions recorded around the clock since 29 Nov 2026.
 
 ![Live map of the London area: aircraft coloured by altitude with trails, nine of them ringed in blue while circling in Heathrow's holding stacks, and an alerts list on the right](assets/live-map.jpg)
 
@@ -18,7 +18,8 @@ A live map of every aircraft around London Heathrow that flags **holding**, **go
   | Holding | at least 300° of net turning within 15 km of a stack fix (BNN, LAM, BIG, OCK), above 6,000 ft |
   | Go-around | on final (within 8 km, below 500 m, descending, lined up with a runway), then climbs 300 m above its lowest point before landing |
 
-- **Shows it all live:** a Leaflet map with altitude-coloured trails, smooth movement between updates (dead reckoning), a ring on each flagged aircraft, and a list of the last hour's alerts.
+- **Predicts time to touchdown** with two LightGBM models: a yes/no model picks the aircraft that will land at Heathrow within the hour, and a second predicts the minutes until each one touches down.
+- **Shows it all live:** a Leaflet map with altitude-coloured trails, smooth movement between updates (dead reckoning), a ring on each flagged aircraft, the landing time in each Heathrow arrival's tooltip ("lands 07:54 (in 12 min)"), and a list of the last hour's alerts.
 
 ## Results so far
 
@@ -41,6 +42,35 @@ There are no labels, so each rule is checked against something it knows nothing 
 - **Emergency:** found a real 7700, CFE62N, which diverted to Stansted on 30 Nov.
 - **Live map vs batch:** replaying 4 Dec minute by minute, all 253 alerts from the full-history run also appeared on the live map.
 
+## Time to touchdown
+
+The models learn from landings between 29 Nov and 4 Dec 2026 and are tested on 5–16 Dec (3,985 flights), which they never saw. The split is by time, not by random rows, because positions of one flight 26 s apart are near-copies of each other. The answer for every position is when that flight really touched down.
+
+| prediction | mean error (min) | 5–10 min out | 20–30 min out |
+|---|---|---|---|
+| distance ÷ speed | 6.68 | 3.07 | 16.52 |
+| median for the runway in use + side of the airport + 5 km distance band | 2.12 | 1.40 | 5.39 |
+| **LightGBM** | **1.14** | **0.58** | **2.72** |
+
+- **The bar to beat is the lookup, not distance ÷ speed.** When Heathrow lands to the west, an aircraft 25–35 km out to the east is already lined up and takes a median 7.8 min; one the same distance to the west has to fly past the airport and come back, and takes 17.6. Distance ÷ speed says 3–5 min for both. The lookup knows the side and the runway, and the model still halves its error.
+- **The inputs:** distance and position, heading and how far the nose points away from Heathrow, altitude, climb rate, speed, the runway in use, and how many aircraft are holding. Everything is known at that moment: the runway in use comes from the direction of the last landing (right for 99.6% of rows), not from the future.
+- **The biggest single gain is the queue:** the number of aircraft in the four holding stacks at that moment took the error from 1.40 to 1.14 min. Features about the aircraft's own holding added nothing, because its position and altitude already show it.
+
+### How do I know the live ETAs are right?
+
+The offline test only scores aircraft that really landed. Live, the yes/no model picks the aircraft, so one can get an ETA and land somewhere else, or land without one. So `replay.py` runs the live code over 5–18 Dec: every 5 minutes it gets only the hour before, and its list is compared with the real touchdowns in the hour after. Moments when the phone wasn't recording are skipped (1,591 moments used).
+
+| | |
+|---|---|
+| ETAs shown | 13,689 |
+| for aircraft that then landed at Heathrow | 97.4% |
+| mean error | 1.27 min (median 0.65) |
+| the lookup, asked about the same aircraft at the same moments | 2.31 min; LightGBM is closer on 70% of them |
+| in the last 5 minutes | 10–16 s |
+
+- The going-to-Heathrow model alone: precision 94.1%, recall 98.9% on 5–16 Dec.
+- Most of the wrong ETAs were business jets landing at RAF Northolt, 9 km north of Heathrow on almost the same approach, or Heathrow landings the touchdown detector missed.
+
 ## How it works
 
 ```
@@ -54,9 +84,15 @@ data/phone/YYYY-MM-DD.jsonl   (laptop)
    ├──► server.py (FastAPI)
    │       /api/aircraft   positions and trails from the last ~7 min
    │       /api/alerts     the same rules, run on the last hour
+   │       /api/eta        live_eta.py: both saved models, run on the last hour
    │          └──► static/index.html (Leaflet map)
    │
-   └──► load.py → flights.py → arrivals.py → rules.py   (analysis over all history)
+   ├──► load.py → flights.py → arrivals.py → rules.py   (analysis over all history)
+   │
+   └──► time to touchdown, from all history:
+           eta.py → features.py → data/features.pkl → model.py → data/eta_model.txt
+           lhr_bound.py ────────────────────────────────────► data/lhr_bound_model.txt
+           replay.py → data/replay.pkl → replay_score.py   (live ETAs scored on unseen days)
 ```
 
 | file | job |
@@ -67,13 +103,23 @@ data/phone/YYYY-MM-DD.jsonl   (laptop)
 | `flights.py` | Splits each aircraft's positions into flights at gaps over 15 min. |
 | `arrivals.py` | Distance to Heathrow, and touchdowns (on the ground within 3 km, with flying speed in one of the last 3 airborne reports, so one or two glitched reports can't hide a landing). |
 | `rules.py` | The three rules, combined into one alerts table. |
-| `server.py` | Serves positions, trails and live alerts. |
+| `eta.py` | The answer key: for each position of a flight that landed at Heathrow, the seconds until its touchdown. Only touchdowns pinned to within a minute are trusted. |
+| `baselines.py` | The runway in use, the time split, the simple predictions to beat (distance ÷ speed, the lookups) and the scoring. |
+| `features.py` | The model inputs for every position, saved as `data/features.pkl`. |
+| `model.py` | Trains the time-to-touchdown model, scores it against the lookup, and saves it. |
+| `lhr_bound.py` | Trains and saves the yes/no model: will this aircraft land at Heathrow within 60 min? |
+| `live_eta.py` | Builds the same inputs from the last hour and runs both saved models. |
+| `replay.py` | Replays unseen days through the live code every 5 min and lines each list up with the real landings. |
+| `replay_score.py` | Scores the replay, next to the lookup asked the same questions. |
+| `notebooks/eta_lab.ipynb` | Quick model experiments on the saved feature table. |
+| `server.py` | Serves positions, trails, live alerts and ETAs. |
 | `static/index.html` | The map. |
 
 **Design choices**
 - **Output first, in thin slices.** Plain files and pandas until the data and the rules are proven; streaming infrastructure comes when there's a real need for it.
 - **Raw data is kept exactly as received** (append-only JSONL), so every step can be re-run later with better logic.
-- **The live map imports the analysis code** instead of copying it, so the map and the analysis can't disagree.
+- **The live map imports the analysis code** instead of copying it, so the map and the analysis can't disagree. The live ETA builds its model inputs with the same functions as training.
+- **Every model is reported against the best simple baseline**, not just the weakest one, and is tested on later days than it learned from.
 - **Thresholds come from the data:** each one sits at a natural gap in a histogram, and is swept to check the results don't depend on its exact value.
 
 ## Running it
@@ -91,20 +137,29 @@ Create a `.env` file in the project root (it's gitignored):
 ```
 OPENSKY_CLIENT_ID=your-client-id
 OPENSKY_CLIENT_SECRET=your-client-secret
+PHONE_HOST=user@phone-address     # only for sync.py
+PHONE_PORT=phone-ssh-port         # only for sync.py
 ```
 
 Then:
 
 ```bash
 python poll.py          # collector: writes data/raw/YYYY-MM-DD.jsonl
+python features.py      # model inputs from everything recorded -> data/features.pkl
+python model.py         # trains and saves the ETA model -> data/eta_model.txt
+python lhr_bound.py     # trains and saves the going-to-Heathrow model -> data/lhr_bound_model.txt
 uvicorn server:app      # live map at http://127.0.0.1:8000
 python rules.py         # every alert in everything recorded
 python arrivals.py      # Heathrow landings per hour
+python replay.py        # replays the unseen days through the live code (~5 min) -> data/replay.pkl
+python replay_score.py  # how right the live ETAs were
 ```
 
 Notes:
 - The server reads `data/phone/`, where `sync.py` puts the phone's data. If you run `poll.py` on the same machine, change `DATA_DIR` in `server.py` to `Path("data/raw")`.
-- `sync.py` is only needed when the collector runs on another device. Set the device's address at the top of the file.
+- The server loads both saved models when it starts, so run `model.py` and `lhr_bound.py` first.
+- Training uses landings before `TEST_FROM` in `baselines.py` (5 Dec 2026); testing uses the ones after it. Set it to a date inside your own recording.
+- `sync.py` is only needed when the collector runs on another device. Put the device's SSH address and port in `.env`.
 - The analysis scripts read both `data/raw/` and `data/phone/`.
 - A 25 s poll uses about 3,300 of OpenSky's 4,000 daily credits, so run only one collector per account.
 
@@ -115,12 +170,15 @@ Notes:
 - A hold appears on the live map about 6 min after the aircraft enters the stack zone, the time it takes to turn 300°.
 - Touchdown times come from the first on-ground report, so they run up to one poll (~26 s) late, and minutes late when ground reports are sparse.
 - Map trails and the live alerts list start empty again at 00:00 UTC.
+- ETAs run early when the stacks are full (about 1.6 min with 15+ aircraft holding): the model knows how long the queue is, but not where each aircraft sits in it.
+- An aircraft gets its first ETA when it enters the recording box, usually 15–20 min before landing.
+- Both models learned from 6 days of landings.
 
 ## Roadmap
 
 - [x] **Slice 1:** collect positions and show them live
 - [x] **Slice 2:** flights, landings, the three rules and live alerts
-- [ ] **Slice 3:** predict time to touchdown, comparing LightGBM with a distance ÷ speed baseline, scored on the detected landings
+- [x] **Slice 3:** predict time to touchdown with LightGBM, beat a runway + side + distance lookup, show it live on the map, and check it by replaying unseen days
 - [ ] **Slice 4:** full streaming build: a second data source with deduplication, Redpanda, Bytewax/Spark, Delta + DuckDB, Isolation Forest on labelled tracks, WebSocket, Grafana, CI
 
 ## Credits

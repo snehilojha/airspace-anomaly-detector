@@ -58,6 +58,7 @@
 
     const ALERT_COLORS = { holding: "#1971c2", "go-around": "#c2255c", emergency: "#212529" };
     let activeAlerts = {};          // icao24 -> the alert to show on the map
+    let etas = {};                  // icao24 -> when it lands at Heathrow, from /api/eta
 
     function altitudeColor(ft) {
       if (ft == null) return "#868e96";   // grey: no altitude reported
@@ -121,6 +122,8 @@
           .addTo(planesLayer);
         let tip = `${a.callsign || a.icao24}<br>${a.alt_ft ?? "-"} ft · ${a.speed_kt ?? "-"} kt`;
         if (alert) tip += `<br><b>${alert.alert}</b>`;
+        const eta = etas[a.icao24];
+        if (eta) tip += `<br>${landsText(eta)}`;
         const marker = L.marker(pos, {
             icon: planeIcon(color, a.track, alert ? ALERT_COLORS[alert.kind] : null),
             zIndexOffset: alert ? 1000 : 0,
@@ -160,14 +163,32 @@
         </div>`).join("");
     }
 
+    async function refreshEtas() {
+      const res = await fetch("/api/eta");
+      const data = await res.json();
+
+      etas = {};
+      for (const e of data.eta) {
+        etas[e.icao24] = e;
+      }
+    }
+
+    // "lands 10:33 (in 7 min)": the minutes count down from the browser's clock
+    function landsText(eta) {
+      const minutes = Math.round((new Date(eta.lands_at) - Date.now()) / 60000);
+      if (minutes <= 0) return "landing now";
+      return `lands ${clock(eta.lands_at)} (in ${minutes} min)`;
+    }
+
     function zoomTo(icao24) {
       const p = live.find(p => p.a.icao24 === icao24);
       if (p) map.setView(p.marker.getLatLng(), 11);
     }
 
-    refreshAlerts().then(refresh);
+    refreshAlerts().then(refreshEtas).then(refresh);
     setInterval(refresh, 10000);
     setInterval(refreshAlerts, 30000);
+    setInterval(refreshEtas, 30000);
     setInterval(movePlanes, 200);
   </script>
 </body>

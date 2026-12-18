@@ -13,6 +13,7 @@ BOUND_PARAMS = {'objective': 'binary', 'learning_rate': 0.05, 'num_leaves': 31, 
 BOUND_ROUNDS = 500   # same as the ETA model
 WITHIN_MIN = 60      # "going to Heathrow" = lands there within the next 60 minutes
 YES_FROM = 0.5       # the model gives a probability; from 0.5 up we call it a yes
+BOUND_MODEL_FILE = 'data/lhr_bound_model.txt'   # the trained model, for the live server
 
 # every flying row of every plane, with the answer: does it land at Heathrow within the next hour?
 def build_bound_rows(df, arrivals):
@@ -50,6 +51,12 @@ if __name__ == "__main__":
     model = fit_bound_model(train)
     test['prob'] = model.predict(test[BOUND_FEATURES])
     test['say_yes'] = test['prob'] >= YES_FROM
+
+    # save it for the live server, then check the saved copy gives the same answers
+    model.save_model(BOUND_MODEL_FILE)
+    loaded = lgb.Booster(model_file=BOUND_MODEL_FILE)
+    same = (loaded.predict(test[BOUND_FEATURES]) == test['prob']).all()
+    print("saved to", BOUND_MODEL_FILE, "| saved copy gives the same answers:", same)
 
     # four boxes: what the model said vs what really happened
     print()

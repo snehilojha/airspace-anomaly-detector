@@ -9,6 +9,7 @@ FEATURES = ['dist_km', 'km_east', 'km_north', 'heading', 'off_heading',
             'stack_count']
 PARAMS = {'objective': 'l1', 'learning_rate': 0.05, 'num_leaves': 31, 'verbose': -1}
 ROUNDS = 500
+ETA_MODEL_FILE = 'data/eta_model.txt'   # the trained model, for the live server
 
 # LightGBM needs numbers, not letters: landing W = 1, landing E = 0
 def add_landing_west(rows):
@@ -45,6 +46,12 @@ if __name__ == "__main__":
     # the model
     model = fit_model(train, FEATURES)
     by_model = model.predict(test[FEATURES])
+
+    # save it for the live server, then check the saved copy gives the same answers
+    model.save_model(ETA_MODEL_FILE)
+    loaded = lgb.Booster(model_file=ETA_MODEL_FILE)
+    same = (loaded.predict(test[FEATURES]) == by_model).all()
+    print("saved to", ETA_MODEL_FILE, "| saved copy gives the same answers:", same)
 
     report = []
     report.append(score('runway + side + 5 km band', by_cell, test))

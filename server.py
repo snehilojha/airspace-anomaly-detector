@@ -8,8 +8,12 @@ from load import snapshot_rows, clean_positions
 from flights import add_flight_ids
 from rules import find_all_alerts
 
-ALERT_SNAPSHOTS = 140       # about 1 hour of history: enough to see a full hold or go-around
-ALERT_BYTES = 4_000_000     # 140 busy snapshots are at most ~2.5 MB
+from arrivals import add_distance
+from live_eta import predict_live
+
+HOUR_SNAPSHOTS = 140        # about 1 hour of history: enough to see a full hold or go-around, and the last landing
+HOUR_BYTES = 4_000_000      # 140 busy snapshots are at most ~2.5 MB
+
 ACTIVE_SECONDS = 120        # an alert seen in the last 2 minutes is still happening
 
 DATA_DIR = Path("data/phone")
@@ -74,21 +78,48 @@ def aircraft():
         })
     return {"time": latest['time'], "aircraft": planes}
 
+# the last hour of positions as one table: the alerts and teh ETAs both start from this
+def read_last_hour():
+    rows = []
+    for snap in read_latest_snapshot(HOUR_SNAPSHOTS, HOUR_BYTES):
+        rows += snapshot_rows(snap)
+    if not rows:
+        return None
+    df = clean_positions(rows)
+    df = add_flight_ids(df)
+    return df
 
 @app.get("/api/alerts")
 def alerts():
-    rows = []
-    for snap in read_latest_snapshot(ALERT_SNAPSHOTS, ALERT_BYTES):
-        rows += snapshot_rows(snap)
-    if not rows:
+    df = read_last_hour()
+    if df is None:
         return {"alerts": []}
-
-    df = add_flight_ids(clean_positions(rows))
+    
     found = find_all_alerts(df)
+
     found['active'] = found['last_seen'] > (df['time'].max() - pd.Timedelta(seconds=ACTIVE_SECONDS))
     found['callsign'] = found['callsign'].fillna('')
     found = found.sort_values(['active', 'first_seen'], ascending=False)
     return {'alerts': found.drop(columns='flight_id').to_dict('records')}
+
+# planes goint to heathrow and when each one lands
+@app.get("/api/eta")
+def eta():
+    df = read_last_hour()
+    if df is None:
+        return {"eta": []}
+
+    df = add_distance(df)
+    going = predict_live(df)
+    if going.empty:
+        return {"eta": []}
+
+    going['chance_pct'] = (going['prob'] * 100).round(1)
+    going['eta_min'] = (going['eta_s'] / 60).round(1)
+    going['callsign'] = going['callsign'].fillna('')
+    going = going.sort_values('eta_s')
+    columns = ['icao24', 'callsign', 'chance_pct', 'eta_min', 'lands_at']
+    return {'eta': going[columns].to_dict('records')}
 
 @app.get("/")
 def index():

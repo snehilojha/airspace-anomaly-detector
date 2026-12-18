@@ -53,7 +53,9 @@ def check_moment(df, landings, moment):
     if going.empty:
         checked = coming     # nothing on the list, so every landing coming was missed
     else:
-        said = going[['icao24', 'callsign', 'dist_km', 'stack_count', 'prob', 'lands_at']]
+        # time, place and runway too, so the score can ask the lookup the same question later
+        said = going[['icao24', 'callsign', 'time', 'longitude', 'latitude', 'dist_km', 'runway',
+                      'stack_count', 'prob', 'lands_at']]
         checked = coming.merge(said, on='icao24', how='outer', suffixes=('', '_said'))
         checked['callsign'] = checked['callsign'].fillna(checked['callsign_said'])
         checked = checked.drop(columns='callsign_said')

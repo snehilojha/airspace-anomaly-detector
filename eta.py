@@ -1,6 +1,6 @@
 import pandas as pd
 
-from load import load_position
+from store import load_position
 from flights import add_flight_ids
 from arrivals import build_arrivals, add_distance, MIN_APPROACH_SPEED
 

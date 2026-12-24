@@ -1,6 +1,6 @@
 import pandas as pd
 
-from load import load_position
+from store import load_position
 
 GAP_SECONDS = 15 * 60 # 15 minutes, Silence longer than this starts a new flight
 

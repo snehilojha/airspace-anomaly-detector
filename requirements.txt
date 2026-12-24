@@ -6,3 +6,5 @@ pandas
 lightgbm
 matplotlib
 ipykernel
+pyarrow
+duckdb

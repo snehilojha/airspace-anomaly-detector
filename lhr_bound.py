@@ -1,7 +1,7 @@
 import pandas as pd
 import lightgbm as lgb
 
-from load import load_position
+from store import load_position
 from flights import add_flight_ids
 from arrivals import build_arrivals, add_distance, MIN_APPROACH_SPEED
 from features import add_position, add_pointing

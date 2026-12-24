@@ -1,4 +1,3 @@
-import json
 from pathlib import Path
 import pandas as pd
 
@@ -35,24 +34,3 @@ def clean_positions(rows):
     df = df.drop_duplicates(subset=['icao24', 'time_position'])
     df['time'] = pd.to_datetime(df['time_position'], unit='s', utc=True)
     return df.sort_values(['icao24', 'time']).reset_index(drop=True)
-
-
-def load_position():
-    rows = []
-    for path in sorted(DATA_DIR.glob("*/*.jsonl")):
-        with open(path) as f:
-            for line in f:
-                try:
-                    snap = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-                rows += snapshot_rows(snap)
-    return clean_positions(rows)
-
-
-if __name__ == "__main__":
-    df = load_position()
-    print(df.shape)
-    print(df.head())
-    print('aircraft:', df['icao24'].nunique())
-    print('from', df['time'].min(), 'to', df['time'].max())

@@ -1,7 +1,7 @@
 import pandas as pd
 import numpy as np
 
-from load import load_position
+from store import load_position
 from flights import add_flight_ids
 from arrivals import KM_PER_DEG_LAT, KM_PER_DEG_LON, TOUCHDOWN_KM, add_distance
 

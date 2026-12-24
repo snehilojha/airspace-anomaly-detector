@@ -157,7 +157,7 @@ python replay_score.py  # how right the live ETAs were
 
 Notes:
 - The server reads `data/phone/`, where `sync.py` puts the phone's data. If you run `poll.py` on the same machine, change `DATA_DIR` in `server.py` to `Path("data/raw")`.
-- The server loads both saved models when it starts, so run `model.py` and `lhr_bound.py` first.
+- Without the two saved models the map still runs, just without ETAs. Run `model.py` and `lhr_bound.py` to turn them on, then restart the server.
 - Training uses landings before `TEST_FROM` in `baselines.py` (5 Dec 2026); testing uses the ones after it. Set it to a date inside your own recording.
 - `sync.py` is only needed when the collector runs on another device. Put the device's SSH address and port in `.env`.
 - The analysis scripts read both `data/raw/` and `data/phone/`.

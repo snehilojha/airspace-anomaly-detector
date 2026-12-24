@@ -3,7 +3,7 @@ import numpy as np
 
 from load import load_position
 from flights import add_flight_ids
-from arrivals import build_arrivals, add_distance, EGLL_LAT, EGLL_LON, KM_PER_DEG_LAT, KM_PER_DEG_LON, TOUCHDOWN_KM
+from arrivals import build_arrivals, add_distance, EGLL_LAT, EGLL_LON, KM_PER_DEG_LAT, KM_PER_DEG_LON
 from eta import build_eta_rows
 
 TEST_FROM = pd.Timestamp('2026-12-05', tz='UTC')                              # flights landing before this train the baselines; from it on, they test them
@@ -39,7 +39,7 @@ def label_landing_direction(df, arrivals):
         (rows['dist_km'] <= APPROACH_MAX_KM)
     ]
     approach = approach.sort_values('time')
-    last = approach.groupby('flight_id').tail(1).copy()  
+    last = approach.groupby('flight_id').tail(1).copy()
 
     east_of_lhr = last['longitude'] > EGLL_LON
     heading_west = (last['heading'] >= 225) & (last['heading'] <= 315)
@@ -52,7 +52,7 @@ def label_landing_direction(df, arrivals):
     landings = last[last['direction'].notna()]
     return landings[['touchdown_time', 'direction']]
 
-# runway in use = the direction fo the last landing before this row
+# runway in use = the direction of the last landing before this row
 def add_runway_in_use(rows, landings):
     landings = landings.rename(columns={'touchdown_time': 'time', 'direction': 'runway'})
     landings = landings.sort_values('time')
@@ -65,7 +65,7 @@ def add_cell(rows):
     rows['cell'] = rows['runway'] + ' ' + rows['side'] + ' ' + rows['band'].astype(str)
     return rows
 
- 
+
 def split_by_time(rows):
     is_test = rows['touchdown_time'] >= TEST_FROM
     return rows[~is_test], rows[is_test]  # train, test
@@ -148,5 +148,5 @@ if __name__ == "__main__":
     report = pd.DataFrame(report).set_index('baseline')
     print(report.round(2))
 
-    print("\nrunway W, 30-35 km out, minutes to go by side:")                     
-    print((cell_lookup[['W N 30', 'W E 30', 'W S 30', 'W W 30']] / 60).round(1))  
+    print("\nrunway W, 30-35 km out, minutes to go by side:")
+    print((cell_lookup[['W N 30', 'W E 30', 'W S 30', 'W W 30']] / 60).round(1))

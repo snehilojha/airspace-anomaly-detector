@@ -20,7 +20,7 @@ def run_on_phone(command):
         ['ssh', '-p', PORT, '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', PHONE, command],
         capture_output=True, timeout=120, check=True,
     )
-    return result.stdout 
+    return result.stdout
 
 # returns a dict mapping file names to sizes on the phone
 def phone_file_sizes():
@@ -54,7 +54,7 @@ if __name__ == "__main__":
                     if added:
                         print(f"{name}: +{added} lines")
             except (subprocess.SubprocessError, OSError) as e:
-                print(f"Sync failed, will retry:", e)
+                print("Sync failed, will retry:", e)
             time.sleep(SYNC_SECONDS)
     except KeyboardInterrupt:
         print("Stopping sync...")

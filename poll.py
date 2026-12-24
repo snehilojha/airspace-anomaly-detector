@@ -42,18 +42,6 @@ def fetch_aircraft_states(token=None):
     return response.json()
 
 
-# prints the aircraft states in a formatted manner
-def print_aircraft_states(states):
-    for state in states:
-        callsign = state[1].strip() if state[1] else "-"
-        alt_m = state[7]
-        speed_ms = state[9]
-        squawk = state[14] or "-"
-        alt = f"{alt_m * 3.281:>7,.0f}" if alt_m is not None else f"{'-':>7}" 
-        speed = f"{speed_ms * 1.944:>4,.0f}" if speed_ms is not None else f"{'-':>4}"
-
-        print(f"{callsign:<8} | {alt} ft | {speed} kt | squawk: {squawk}")
-
 def save_snapshot(snapshot):
     DATA_DIR.mkdir(parents=True, exist_ok=True) # Create the directory if it doesn't exist
     day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -81,4 +69,4 @@ if __name__ == "__main__":
 
             time.sleep(POLL_SECONDS)
     except KeyboardInterrupt:
-        print("Stopped.")            
+        print("Stopped.")

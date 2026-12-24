@@ -54,7 +54,7 @@ def aircraft():
     trails = {}
     for snap in snapshots:
         for s in snap['states'] or []:
-            if s[5] is None or s[6] is None:    
+            if s[5] is None or s[6] is None:
                 continue
             trails.setdefault(s[0], []).append([s[6], s[5]])
 
@@ -78,7 +78,7 @@ def aircraft():
         })
     return {"time": latest['time'], "aircraft": planes}
 
-# the last hour of positions as one table: the alerts and teh ETAs both start from this
+# the last hour of positions as one table: the alerts and the ETAs both start from this
 def read_last_hour():
     rows = []
     for snap in read_latest_snapshot(HOUR_SNAPSHOTS, HOUR_BYTES):
@@ -94,7 +94,7 @@ def alerts():
     df = read_last_hour()
     if df is None:
         return {"alerts": []}
-    
+
     found = find_all_alerts(df)
 
     found['active'] = found['last_seen'] > (df['time'].max() - pd.Timedelta(seconds=ACTIVE_SECONDS))
@@ -102,7 +102,7 @@ def alerts():
     found = found.sort_values(['active', 'first_seen'], ascending=False)
     return {'alerts': found.drop(columns='flight_id').to_dict('records')}
 
-# planes goint to heathrow and when each one lands
+# planes going to heathrow and when each one lands
 @app.get("/api/eta")
 def eta():
     df = read_last_hour()

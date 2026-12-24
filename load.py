@@ -2,7 +2,6 @@ import json
 from pathlib import Path
 import pandas as pd
 
-# RAW_DIR = Path("data/raw")
 DATA_DIR = Path("data")
 
 # state-vector index -> column name mapping
@@ -52,7 +51,7 @@ def load_position():
 
 
 if __name__ == "__main__":
-    df = load_position() 
+    df = load_position()
     print(df.shape)
     print(df.head())
     print('aircraft:', df['icao24'].nunique())

@@ -5,7 +5,7 @@ from load import load_position
 GAP_SECONDS = 15 * 60 # 15 minutes, Silence longer than this starts a new flight
 
 
-# seperate each flight 
+# separate each flight
 def add_flight_ids(df):
     gap = df.groupby('icao24')['time_position'].diff()
     new_flight = gap.isna() | (gap > GAP_SECONDS)

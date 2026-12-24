@@ -24,7 +24,7 @@ if __name__ == "__main__":
     arrivals = build_arrivals(df)
     eta_rows = build_eta_rows(df, arrivals)
 
-    print('landings:', len(arrivals), ", | trusted:", eta_rows['flight_id'].nunique())
+    print('landings:', len(arrivals), "| trusted:", eta_rows['flight_id'].nunique())
     print("rows:", len(eta_rows), "| from", eta_rows['time'].min(), "to", eta_rows['time'].max())
     print((eta_rows['to_go_s'] / 60).describe().round(1))
 

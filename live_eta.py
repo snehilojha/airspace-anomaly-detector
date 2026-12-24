@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 import pandas as pd
 import lightgbm as lgb
 
@@ -12,8 +13,15 @@ from lhr_bound import BOUND_FEATURES, BOUND_MODEL_FILE, YES_FROM
 
 FRESH_SECONDS = 60    # a plane not heard from for a minute has left the picture
 
-BOUND_MODEL = lgb.Booster(model_file=BOUND_MODEL_FILE)   # going to Heathrow?
-ETA_MODEL = lgb.Booster(model_file=ETA_MODEL_FILE)       # if yes, how long until touchdown?
+# a saved model, or None if it hasn't been trained yet (the map then runs without ETAs)
+def load_model(path):
+    if not Path(path).exists():
+        print('no saved model at', path, "- live ETAs are off until it's trained")
+        return None
+    return lgb.Booster(model_file=path)
+
+BOUND_MODEL = load_model(BOUND_MODEL_FILE)   # going to Heathrow?
+ETA_MODEL = load_model(ETA_MODEL_FILE)       # if yes, how long until touchdown?
 
 # each plane's newest row, if it was heard from in the last minute and is flying
 def newest_rows(df):
@@ -38,6 +46,9 @@ def build_live_rows(df):
 
 # ask both models about every plane flying now; keep the ones going to Heathrow
 def predict_live(df):
+    if BOUND_MODEL is None or ETA_MODEL is None:
+        return pd.DataFrame()    # no models yet so no ETA
+
     rows = build_live_rows(df)
     if rows.empty:
         return rows

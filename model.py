@@ -4,8 +4,9 @@ import lightgbm as lgb
 from features import FEATURE_TABLE
 from baselines import add_cell, split_by_time, fit_band_lookup, fit_cell_lookup, score
 
+# GPS height, not baro_alt_m: that one is measured by air pressure, so it shifts with the weather
 FEATURES = ['dist_km', 'km_east', 'km_north', 'heading', 'off_heading',
-            'baro_alt_m', 'vertical_rate_ms', 'speed_ms', 'landing_west',
+            'geo_alt_m', 'vertical_rate_ms', 'speed_ms', 'landing_west',
             'stack_count']
 PARAMS = {'objective': 'l1', 'learning_rate': 0.05, 'num_leaves': 31, 'verbose': -1}
 ROUNDS = 500
@@ -70,6 +71,6 @@ if __name__ == "__main__":
     test['true_min'] = test['to_go_s'] / 60
     test['lookup_min'] = by_cell / 60
     test['model_min'] = by_model / 60
-    one = test[(test['callsign'] == 'MSR783') & (test['touchdown_time'].dt.day == 5)]
+    one = test[(test['callsign'] == 'MSR783') & (test['touchdown_time'].dt.day == 22)]
     print()
     print(one[['time', 'dist_km', 'off_heading', 'true_min', 'lookup_min', 'model_min']].iloc[::6])

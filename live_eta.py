@@ -81,9 +81,9 @@ if __name__ == "__main__":
     pd.set_option('display.width', 200)
     pd.set_option('display.max_columns', 20)
 
-    # the busiest moment in the data: 14 Dec 07:41 UTC, the stacks full
-    end = pd.Timestamp('2026-12-14 07:41', tz='UTC')
-    df = read_hour('data/phone/2026-12-14.jsonl', end)
+    # the busiest moment the models haven't seen: 26 Dec 05:52 UTC, the stacks full
+    end = pd.Timestamp('2026-12-26 05:52', tz='UTC')
+    df = read_hour('data/phone/2026-12-26.jsonl', end)
     print("rows in the hour before", end, ":", len(df))
 
     going = predict_live(df)
@@ -92,4 +92,4 @@ if __name__ == "__main__":
     going['lands'] = going['lands_at'].dt.strftime('%H:%M:%S')
     going = going.sort_values('eta_s')
     print("going to Heathrow:", len(going), "| runway", going['runway'].iloc[0])
-    print(going[['callsign', 'dist_km', 'baro_alt_m', 'stack_count', 'chance_pct', 'eta_min', 'lands']].to_string(index=False))
+    print(going[['callsign', 'dist_km', 'geo_alt_m', 'stack_count', 'chance_pct', 'eta_min', 'lands']].to_string(index=False))

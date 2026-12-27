@@ -8,7 +8,7 @@ from features import add_position, add_pointing
 from baselines import TEST_FROM
 
 BOUND_FEATURES = ['dist_km', 'km_east', 'km_north', 'heading', 'off_heading',
-                  'baro_alt_m', 'vertical_rate_ms', 'speed_ms']
+                  'geo_alt_m', 'vertical_rate_ms', 'speed_ms']   # GPS height, as in model.py
 BOUND_PARAMS = {'objective': 'binary', 'learning_rate': 0.05, 'num_leaves': 31, 'verbose': -1}
 BOUND_ROUNDS = 500   # same as the ETA model
 WITHIN_MIN = 60      # "going to Heathrow" = lands there within the next 60 minutes
@@ -92,9 +92,9 @@ if __name__ == "__main__":
     print("minutes before touchdown, median: first seen", round(seen_min.median(), 1),
           "| first yes", round(yes_min.median(), 1))
 
-    # two flights on 5 Dec: one to Heathrow, one to Gatwick
+    # two flights on 22 Dec: one to Heathrow, one to Gatwick
     for callsign in ['MSR783', 'EZY92NW']:
-        one = test[(test['callsign'] == callsign) & (test['time'].dt.day == 5)]
+        one = test[(test['callsign'] == callsign) & (test['time'].dt.day == 22)]
         one['chance_pct'] = (one['prob'] * 100).round(1)
         print("\n" + callsign)
-        print(one[['time', 'dist_km', 'baro_alt_m', 'off_heading', 'chance_pct', 'lhr_bound']].iloc[::6])
+        print(one[['time', 'dist_km', 'geo_alt_m', 'off_heading', 'chance_pct', 'lhr_bound']].iloc[::6])

@@ -6,7 +6,7 @@ from flights import add_flight_ids
 from arrivals import build_arrivals, add_distance, EGLL_LAT, EGLL_LON, KM_PER_DEG_LAT, KM_PER_DEG_LON
 from eta import build_eta_rows
 
-TEST_FROM = pd.Timestamp('2026-12-05', tz='UTC')                              # flights landing before this train the baselines; from it on, they test them
+TEST_FROM = pd.Timestamp('2026-12-20', tz='UTC')                              # flights landing before this train the baselines; from it on, they test them
 BAND_KM = 5                                                                   # width of a distance band in the lookup
 HORIZONS = [(0, 2), (2, 5), (5, 10), (10, 15), (15, 20), (20, 30), (30, 60)]  # minutes-to-go buckets for the report
 APPROACH_MIN_KM = 4             # use to filter out rows that are too close to be a real approach

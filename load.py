@@ -15,6 +15,7 @@ COLUMNS = {
     9: "speed_ms",
     10: "heading",
     11: "vertical_rate_ms",
+    13: "geo_alt_m",
     14: "squawk",
 }
 
